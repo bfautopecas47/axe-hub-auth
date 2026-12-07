@@ -1,22 +1,51 @@
 <!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-  <title>AXE HUB — retorno de autorização</title>
-  <style>
-    body { background:#f1f5f9; color:#16273b; font:18px/1.6 system-ui,sans-serif; margin:0; padding:10vh 24px; }
-    main { background:white; max-width:660px; padding:40px; border-radius:18px; margin:auto; }
-    h1 { line-height:1.2; } strong { color:#075985; }
-  </style>
-</head>
-<body><main>
-  <h1>Volte ao AXE HUB</h1>
-  <p>Para concluir a conexão, <strong>copie o endereço completo da barra deste navegador</strong>
-     e cole no campo de retorno da aba Mercado Livre do programa.</p>
-  <p>O AXE HUB verificará o retorno e informará se a autorização foi concluída.</p>
-  <p>Não envie esse endereço pelo chat, e-mail ou mensagem. Depois da conexão, feche esta aba.</p>
-  <p>Esta página não troca códigos por tokens, não tem scripts e não carrega recursos externos.</p>
-</main></body></html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-gX86dAd45DdyAJr9eda/zXTNZDH4B13BmaLoULOR79I='; connect-src http://127.0.0.1:8765; base-uri 'none'; form-action 'none'">
+<title>DBR Hub · Conectar loja</title><style>body{background:#f3f6fc;color:#172b45;font:16px/1.65 system-ui,sans-serif;margin:0;padding:12vh 24px}main{max-width:620px;margin:auto;background:white;padding:38px;border:1px solid #e1e8f3;border-radius:20px;box-shadow:0 12px 40px #193a6510}.brand{font-weight:750;color:#2463df;font-size:15px;letter-spacing:1px}h1{font-size:25px;line-height:1.3;margin:24px 0 14px}p{color:#68809c}button{border:0;border-radius:9px;padding:13px 20px;background:#2463df;color:white;font-weight:650;cursor:pointer}[hidden]{display:none}</style></head>
+<body><main><div class="brand">DBR HUB</div><h1 id="title">Concluindo sua conexão</h1><p id="message">Aguarde enquanto o retorno é entregue ao programa neste computador.</p><button id="retry" hidden>Tentar novamente</button></main>
+<script>(() => {
+  const title = document.getElementById('title');
+  const message = document.getElementById('message');
+  const retry = document.getElementById('retry');
+  const callback = location.href;
+  const params = new URLSearchParams(location.search);
+  let running = false;
+  async function finish() {
+    if (running) return;
+    if (!params.get('state') || !params.get('code')) {
+      title.textContent = 'Abra a conexão pelo DBR Hub';
+      message.textContent = 'Use Conectar conta ou Atualizar conexão no programa. Esta página recebe o retorno automaticamente.';
+      return;
+    }
+    running = true; retry.hidden = true;
+    title.textContent = 'Concluindo sua conexão';
+    message.textContent = 'Mantenha o DBR Hub aberto neste computador. Se o navegador solicitar acesso à rede local, permita para entregar o retorno ao programa.';
+    try {
+      for (let attempt = 0; attempt < 90; attempt++) {
+        const response = await fetch('http://127.0.0.1:8765/oauth/complete', {
+          method: 'POST', credentials: 'omit', cache: 'no-store',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({callback_url: callback})
+        });
+        const data = await response.json();
+        if (response.status === 409) {
+          message.textContent = 'Aguardando o DBR Hub terminar a tarefa atual. O retorno será enviado automaticamente.';
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          continue;
+        }
+        if (!response.ok) throw new Error(data.error || 'Não foi possível concluir o retorno.');
+        history.replaceState(null, '', location.pathname);
+        title.textContent = 'Retorno recebido pelo DBR Hub';
+        message.textContent = 'Você pode voltar ao sistema. Ele concluirá a autorização e mostrará o resultado da conexão. Não é necessário copiar nenhum endereço.';
+        return;
+      }
+      throw new Error('A tarefa demorou mais que o esperado. Tente enviar o retorno novamente.');
+    } catch (error) {
+      title.textContent = 'Precisamos enviar o retorno ao programa';
+      message.textContent = error instanceof TypeError ? 'Confira se o DBR Hub está aberto neste computador e se o navegador permitiu o acesso à rede local. Depois clique em Tentar novamente.' : error.message;
+      retry.hidden = false;
+    } finally { running = false; }
+  }
+  retry.addEventListener('click', finish);
+  finish();
+})();</script></body></html>
